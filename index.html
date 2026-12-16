@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Permanences</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14213d;--bg:#f4f6f8;--line:#dde3ea;--mut:#5b6775;--bad:#c62828;--badbg:#fdecea;--ok:#2e7d32;font-family:'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-size:14px}
+header{background:var(--ink);color:#fff;display:flex;gap:16px;align-items:center;padding:0 16px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0}nav{display:flex;flex:1;flex-wrap:wrap}
+nav button{background:0;border:0;border-bottom:3px solid transparent;color:#cfd6e4;padding:14px 12px;font:inherit;cursor:pointer}
+nav button.on{color:#fff;border-color:#fff}header select,header .b{color:var(--ink)}
+main{padding:16px;max-width:1400px;margin:auto}.mut{color:var(--mut)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+button,select,input{font:inherit;color:inherit}
+.b{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}.b.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+input,select{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff}
+:focus-visible{outline:2px solid #3b6fd4;outline-offset:1px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:center}
+th:first-child,td:first-child{text-align:left}th{font-weight:600}
+.chip{display:inline-block;min-width:34px;padding:2px 6px;border-radius:4px;background:var(--c);font-size:12px;font-weight:500;color:#222;border:0}
+.ed{cursor:pointer}.ed:hover{background:#eef2f8}.hol{background:#2b2f36!important;color:#aab}
+.pip{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink);margin:0 1px}.pip.m{background:0;border:1.5px dashed var(--bad)}
+.gap{background:var(--badbg)}.gap b{color:var(--bad)}small{display:block;color:var(--mut);font-size:11px;line-height:1.25}
+.tag{font-size:11px;color:var(--mut);margin-left:4px}
+.pal{display:flex;gap:6px;flex-wrap:wrap}.pal button{cursor:pointer;border:2px solid transparent}.pal button.on{border-color:var(--ink)}
+.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.months table{table-layout:fixed}.months th,.months td{padding:0;text-align:center;font-size:12px}
+.d{height:34px;background:var(--c,#fff);cursor:pointer;user-select:none;touch-action:manipulation}.d i{font-style:normal;color:var(--mut);display:block;font-size:10px;text-align:left;padding-left:2px}
+.d.pre{outline:2px solid var(--ink);outline-offset:-2px}.wl{cursor:pointer;color:var(--mut);font-size:11px}
+#pop{position:absolute;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 6px 20px #0003;display:flex;flex-wrap:wrap;gap:4px;width:230px;z-index:9}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:6px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+@media(prefers-reduced-motion:no-preference){.ed{transition:background .15s}}
+</style></head>
+<body><div id="app"></div><div id="toast" hidden></div>
+<script src="config.js"></script>
+<script>
+(()=>{
+const C=Object.assign({requireLogin:true},window.PERMANENCE_CONFIG),app=document.getElementById('app');
+const CODES={AM:['Matin','#BDD7EE'],PM:['Après-midi','#F8CBAD'],ALL:['Journée complète','#C6E0B4'],TW:['Télétravail','#D9D2E9'],N:['Nouvelle entrée','#D9D9D9'],PT:['Temps partiel','#FFE699'],H:['Congé','#F8BBD0'],B:['Bruxelles','#80CBC4'],M:['Maladie','#F28B82'],S:['Syndicat','#CE93D8'],TR:['Formation','#FFB74D'],R:['Bureau régional','#BCAAA4']};
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const p2=n=>String(n).padStart(2,'0'),U=s=>{const[a,b,c]=s.split('-');return new Date(Date.UTC(a,b-1,c))},I=d=>`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`;
+const add=(s,n)=>{const d=U(s);d.setUTCDate(d.getUTCDate()+n);return I(d)},dow=s=>(U(s).getUTCDay()+6)%7,mon=s=>add(s,-dow(s));
+const wk=s=>{const d=U(s);d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));return Math.ceil(((d-Date.UTC(d.getUTCFullYear(),0,1))/864e5+1)/7)};
+const today=()=>{const n=new Date();return`${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())}`};
+const DN=['lun','mar','mer','jeu','ven'],MN='janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split(' ');
+const fd=s=>`${DN[dow(s)]} ${+s.slice(8)} ${MN[+s.slice(5,7)-1].slice(0,4)}.`;
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;return I(new Date(Date.UTC(y,mo-1,da)))}
+const be=y=>{const e=easter(y);return[[`${y}-01-01`,'Nouvel An'],[add(e,1),'Lundi de Pâques'],[`${y}-05-01`,'Fête du Travail'],[add(e,39),'Ascension'],[add(e,50),'Lundi de Pentecôte'],[`${y}-07-21`,'Fête nationale'],[`${y}-08-15`,'Assomption'],[`${y}-11-01`,'Toussaint'],[`${y}-11-11`,'Armistice'],[`${y}-12-25`,'Noël']]};
+
+const S={mode:C.supabaseUrl?'sb':'demo',techs:[],hol:new Map(),ent:new Map(),set:{min_am:2,min_pm:1},year:C.defaultYear||new Date().getFullYear(),view:'week',ws:null,tech:null,brush:'AM',me:null,session:null,per:0,up:true,pop:null,ready:false,email:'',err:new URLSearchParams(location.hash.slice(1)).get('error_description')||''};
+const K=(t,d)=>t+'|'+d,mgr=()=>S.mode==='demo'||C.requireLogin===false||!!S.me?.is_manager;
+const can=t=>mgr()||(S.me&&S.me.id===t);
+const vis=()=>S.techs.filter(t=>t.active);
+function cov(d){if(S.hol.has(d))return{h:S.hol.get(d)};const r={am:[],pm:[]};for(const t of vis()){if(t.role!=='HELPDESK')continue;const c=S.ent.get(K(t.id,d));if(c==='AM'||c==='ALL')r.am.push(t.name);if(c==='PM'||c==='ALL')r.pm.push(t.name)}r.ok=r.am.length>=S.set.min_am&&r.pm.length>=S.set.min_pm;return r}
+const pips=(n,m)=>'<span class=pip></span>'.repeat(n)+'<span class="pip m"></span>'.repeat(Math.max(0,m-n));
+const chip=c=>c?`<span class=chip style="--c:${CODES[c][1]}" title="${CODES[c][0]}">${c}</span>`:'';
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
+
+// ---------- persistance
+let sb=null;const LS='permanence-demo-v1';
+function seedDemo(){const y=S.year,techs=['Martin Alex','Dubois Chloé','Peeters Jan','Janssens Eva','Lambert Hugo','Claes Tom','Simon Léa','Maes Noor'].map((n,i)=>({id:'t'+i,name:n,language:i%3==2?'NL':'FR',role:i<6?'HELPDESK':'AMG',email:null,is_manager:i==7,active:true,sort:i}));const ent=[];
+for(let d=`${y}-01-01`;d<=`${y}-12-31`;d=add(d,1)){if(dow(d)>4)continue;techs.forEach((t,i)=>{if(t.role!=='HELPDESK')return;const c=['AM','PM','TW','AM','PM','ALL','TW',''][(wk(d)*3+dow(d)+i*2)%8];if(c)ent.push([t.id,d,c])})}
+return{techs,hol:be(y),ent,set:{min_am:2,min_pm:1}}}
+function persist(){try{localStorage.setItem(LS,JSON.stringify({techs:S.techs,hol:[...S.hol],ent:[...S.ent].map(([k,c])=>[...k.split('|'),c]),set:S.set,year:S.year}))}catch{}}
+async function fetchAll(q){let o=[],f=0;for(;;){const{data,error}=await q().range(f,f+999);if(error)throw error;o=o.concat(data);if(data.length<1000)return o;f+=1000}}
+async function load(){
+ if(S.mode==='demo'){let d;try{d=JSON.parse(localStorage.getItem(LS));if(d&&d.year!==S.year)d=null}catch{d=null}d=d||seedDemo();S.techs=d.techs;S.hol=new Map(d.hol);S.ent=new Map(d.ent.map(([t,x,c])=>[K(t,x),c]));S.set=d.set;return}
+ const y=S.year,[t,h,s,e]=await Promise.all([sb.from('technicians').select('*').order('sort').order('name'),sb.from('holidays').select('*'),sb.from('settings').select('*'),fetchAll(()=>sb.from('entries').select('tech_id,date,code').gte('date',add(y+'-01-01',-10)).lte('date',add(y+'-12-31',10)).order('date').order('tech_id'))]);
+ if(t.error)throw t.error;S.techs=t.data;S.hol=new Map((h.data||[]).map(r=>[r.date,r.label]));(s.data||[]).forEach(r=>S.set[r.key]=r.value);S.ent=new Map(e.map(r=>[K(r.tech_id,r.date),r.code]));
+ const em=S.session?.user?.email?.toLowerCase();S.me=S.techs.find(x=>x.email&&x.email.toLowerCase()===em)||null}
+async function run(p){try{const r=await p;if(r&&r.error)throw r.error;return r}catch(e){toast('Erreur : '+(e.message||e));await boot(true)}}
+const db={
+ put(t,ds,c){for(const d of ds)c?S.ent.set(K(t,d),c):S.ent.delete(K(t,d));if(S.mode==='demo')return persist();
+  return run(c?sb.from('entries').upsert(ds.map(date=>({tech_id:t,date,code:c})),{onConflict:'tech_id,date'}):sb.from('entries').delete().eq('tech_id',t).in('date',ds))},
+ async tech(t){if(S.mode==='demo'){if(!t.id){t.id='t'+Date.now();S.techs.push(t)}return persist()}
+  const r=await run(sb.from('technicians').upsert(t).select().single());if(r&&r.data&&!t.id){S.techs.push(r.data)}},
+ async rmTech(id){S.techs=S.techs.filter(t=>t.id!==id);if(S.mode==='demo')return persist();return run(sb.from('technicians').delete().eq('id',id))},
+ hol(d,l){S.hol.set(d,l);if(S.mode==='demo')return persist();return run(sb.from('holidays').upsert({date:d,label:l}))},
+ rmHol(d){S.hol.delete(d);if(S.mode==='demo')return persist();return run(sb.from('holidays').delete().eq('date',d))},
+ setting(k,v){S.set[k]=v;if(S.mode==='demo')return persist();return run(sb.from('settings').upsert({key:k,value:v}))}};
+
+// ---------- vues
+function vWeek(){const ds=[0,1,2,3,4].map(i=>add(S.ws,i)),ts=vis(),n=ds.filter(d=>!S.hol.has(d)).length*(S.set.min_am+S.set.min_pm);
+ let got=0,body='';for(const d of ds){const c=cov(d);if(!c.h)got+=c.am.length+c.pm.length}
+ const row=(lab,f)=>`<tr><td><b>${lab}</b></td>${ds.map(d=>{const c=cov(d);return c.h?'<td class=hol></td>':f(c)}).join('')}</tr>`;
+ for(const t of ts)body+=`<tr><td>${esc(t.name)}<span class=tag>${t.language} · ${t.role==='HELPDESK'?'Helpdesk':t.role}</span></td>${ds.map(d=>{const h=S.hol.has(d);return h?'<td class=hol></td>':`<td class="${can(t.id)?'ed':''}" data-a=cell data-t="${t.id}" data-d="${d}">${chip(S.ent.get(K(t.id,d)))||'&nbsp;'}</td>`}).join('')}</tr>`;
+ const cv=(k,m)=>c=>`<td class="${c[k].length<m?'gap':''}"><b>${c[k].length}/${m}</b><br>${pips(c[k].length,m)}<small>${esc(c[k].map(x=>x.split(' ')[0]).join(', '))}</small></td>`;
+ return`<div class=bar><button class=b data-a=wk data-n=-7>‹ Précédente</button><button class=b data-a=wk data-n=0>Aujourd'hui</button><button class=b data-a=wk data-n=7>Suivante ›</button><input type=date value="${S.ws}" data-a=wgo><b>Semaine ${wk(S.ws)}</b><span class=mut>Demandé : ${n} · Affecté : ${got}</span></div>
+ <div class=card><table><thead><tr><th>Technicien</th>${ds.map(d=>`<th>${fd(d)}${S.hol.has(d)?`<small>${esc(S.hol.get(d))}</small>`:''}</th>`).join('')}</tr></thead><tbody>${body}
+ ${row('Perm AM',cv('am',S.set.min_am))}${row('Perm PM',cv('pm',S.set.min_pm))}${row('Contrôle',c=>`<td class="${c.ok?'':'gap'}"><b>${c.ok?'OK':'⚠ Manque '+(c.am.length<S.set.min_am?'AM ':'')+(c.pm.length<S.set.min_pm?'PM':'')}</b></td>`)}</tbody></table></div>
+ <p class=mut>Seuls les techniciens au rôle Helpdesk comptent dans la couverture. Seuls AM, PM et ALL sont des permanences.</p>`}
+
+function vYear(){const ts=vis();if(!ts.find(t=>t.id===S.tech))S.tech=(S.me&&S.me.id)||ts[0]?.id;const y=S.year,ro=!can(S.tech);
+ const pal=Object.keys(CODES).map(c=>`<button class="chip ${S.brush===c?'on':''}" style="--c:${CODES[c][1]}" data-a=brush data-c="${c}" title="${CODES[c][0]}">${c}</button>`).join('')+`<button class="b ${S.brush==='-'?'on':''}" data-a=brush data-c="-">Effacer</button>`;
+ const mo=m=>{const f=`${y}-${p2(m)}-01`;let h='',d=mon(f);const end=I(new Date(Date.UTC(y,m,0)));for(;d<=end;d=add(d,7)){h+=`<tr><td class=wl data-a=wkpaint data-d="${d}">S${wk(d)}</td>`;for(let i=0;i<5;i++){const x=add(d,i);if(x.slice(5,7)!==p2(m)){h+='<td></td>';continue}const c=S.ent.get(K(S.tech,x));h+=S.hol.has(x)?`<td class="d hol" title="${esc(S.hol.get(x))}"><i>${+x.slice(8)}</i></td>`:`<td class=d data-d="${x}" style="--c:${c?CODES[c][1]:'#fff'}"><i>${+x.slice(8)}</i>${c||''}</td>`}h+='</tr>'}
+  return`<div class=card><b>${MN[m-1]}</b><table><thead><tr><th></th>${DN.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${h}</tbody></table></div>`};
+ return`<div class=bar><select data-a=tsel>${ts.map(t=>`<option value="${t.id}" ${t.id===S.tech?'selected':''}>${esc(t.name)}</option>`).join('')}</select>${ro?'<span class=mut>Lecture seule</span>':'<span class=mut>Choisissez un code puis cliquez ou glissez sur les jours ; cliquez sur « S » pour remplir la semaine.</span>'}</div>
+ ${ro?'':`<div class="bar pal">${pal}</div>`}<div class=months>${[...Array(12)].map((_,i)=>mo(i+1)).join('')}</div>`}
+
+function vSum(){const a=S.per?`${S.year}-${p2(S.per)}-01`:`${S.year}-01-01`,z=S.per?I(new Date(Date.UTC(S.year,S.per,0))):`${S.year}-12-31`,cs=Object.keys(CODES),T={};
+ for(const t of vis())T[t.id]=Object.fromEntries(cs.map(c=>[c,0]));
+ for(const[k,c]of S.ent){const[t,d]=k.split('|');if(T[t]&&d>=a&&d<=z&&dow(d)<5&&!S.hol.has(d))T[t][c]++}
+ const tot=Object.fromEntries(cs.map(c=>[c,0]));let g=0;
+ const rows=vis().map(t=>{const r=T[t.id],s=r.AM+r.PM+r.ALL;g+=s;cs.forEach(c=>tot[c]+=r[c]);return`<tr><td>${esc(t.name)}</td>${cs.map(c=>`<td>${r[c]||''}</td>`).join('')}<td><b>${s}</b></td></tr>`}).join('');
+ return`<div class=bar><select data-a=per><option value=0>Année ${S.year}</option>${MN.map((m,i)=>`<option value=${i+1} ${S.per==i+1?'selected':''}>${m}</option>`).join('')}</select></div>
+ <div class=card><table><thead><tr><th>Technicien</th>${cs.map(c=>`<th>${chip(c)}</th>`).join('')}<th>Total perms<small>AM+PM+ALL</small></th></tr></thead><tbody>${rows}<tr><td><b>Total</b></td>${cs.map(c=>`<td><b>${tot[c]}</b></td>`).join('')}<td><b>${g}</b></td></tr></tbody></table></div>`}
+
+function vAlert(){const out=[],t0=today();for(let d=`${S.year}-01-01`;d<=`${S.year}-12-31`;d=add(d,1)){if(dow(d)>4||(S.up&&d<t0))continue;const c=cov(d);if(!c.h&&!c.ok)out.push([d,c])}
+ return`<div class=bar><label><input type=checkbox data-a=up ${S.up?'checked':''}> Seulement à venir</label><b>${out.length} jour(s) sous le minimum (AM ≥ ${S.set.min_am}, PM ≥ ${S.set.min_pm})</b></div>
+ <div class=card>${out.map(([d,c])=>`<div class=row data-a=goto data-d="${d}"><b>${fd(d)} · S${wk(d)}</b><span>AM ${c.am.length}/${S.set.min_am} · PM ${c.pm.length}/${S.set.min_pm}</span></div>`).join('')||'<span class=mut>Aucun manque de couverture.</span>'}</div>`}
+
+function vAdmin(){if(!mgr())return'<p class=mut>Réservé aux responsables.</p>';
+ const sel=(v,o)=>o.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
+ return`<div class=card><b>Minimums par jour</b><div class=bar style="margin-top:8px">AM <input type=number min=0 style="width:60px" value=${S.set.min_am} data-a=set data-k=min_am> PM <input type=number min=0 style="width:60px" value=${S.set.min_pm} data-a=set data-k=min_pm></div></div>
+ <div class=card><b>Équipe</b><table><thead><tr><th>Nom</th><th>Langue</th><th>Rôle</th><th>E-mail (connexion)</th><th>Resp.</th><th>Actif</th><th></th></tr></thead><tbody>${S.techs.map(t=>`<tr><td><input value="${esc(t.name)}" data-a=tf data-id="${t.id}" data-f=name></td><td><select data-a=tf data-id="${t.id}" data-f=language>${sel(t.language,['FR','NL'])}</select></td><td><select data-a=tf data-id="${t.id}" data-f=role>${sel(t.role,['HELPDESK','AMG','OTHER'])}</select></td><td><input type=email value="${esc(t.email)}" data-a=tf data-id="${t.id}" data-f=email></td><td><input type=checkbox ${t.is_manager?'checked':''} data-a=tf data-id="${t.id}" data-f=is_manager></td><td><input type=checkbox ${t.active?'checked':''} data-a=tf data-id="${t.id}" data-f=active></td><td><button class=b data-a=rmt data-id="${t.id}">Supprimer</button></td></tr>`).join('')}</tbody></table>
+ <div class=bar style="margin-top:8px"><input id=nn placeholder="Nom Prénom"><button class="b p" data-a=addt>Ajouter</button></div></div>
+ <div class=card><b>Jours fériés ${S.year}</b><div class=bar style="margin-top:8px"><input type=date id=hd><input id=hl placeholder="Libellé"><button class="b p" data-a=addh>Ajouter</button><button class=b data-a=genh>Générer les jours fériés belges</button></div>
+ ${[...S.hol].filter(([d])=>d.startsWith(S.year)).sort().map(([d,l])=>`<div class=row style="cursor:default"><span>${fd(d)} — ${esc(l)}</span><button class=b data-a=rmh data-d="${d}">Retirer</button></div>`).join('')}</div>`}
+
+function vLogin(){return`<div class=card style="max-width:380px;margin:40px auto"><b>Connexion</b><p class=mut>Entrez votre e-mail professionnel : vous recevrez un lien de connexion.</p><div class=bar><input id=em type=email value="${esc(S.email)}" placeholder="prenom.nom@..." style="flex:1"><button class="b p" data-a=login>Recevoir le lien</button></div><p class=mut>Si le lien ne fonctionne pas (messagerie qui le pré-ouvre), saisissez le code reçu dans le même e-mail :</p><div class=bar><input id=cd inputmode=numeric placeholder="Code" style="flex:1"><button class=b data-a=code>Valider le code</button></div>${S.err?`<p style="color:var(--bad)">${esc(S.err)}</p>`:''}</div>`}
+
+function render(){
+ if(!S.ready){app.innerHTML='<main class=mut>Chargement…</main>';return}
+ const V={week:['Semaine',vWeek],year:['Mon calendrier',vYear],sum:['Synthèse',vSum],alert:['Alertes',vAlert],admin:['Administration',vAdmin]};
+ const login=S.mode==='sb'&&C.requireLogin&&!S.session,nomem=S.mode==='sb'&&C.requireLogin&&S.session&&!S.me;
+ const yrs=[...new Set([S.year-1,S.year,S.year+1])];
+ app.innerHTML=`<header><h1>Permanences</h1><nav>${Object.entries(V).map(([k,[l]])=>`<button class="${S.view===k?'on':''}" data-a=nav data-v=${k}>${l}</button>`).join('')}</nav>
+ <select data-a=year aria-label="Année">${yrs.map(y=>`<option ${y===S.year?'selected':''}>${y}</option>`).join('')}</select>
+ ${S.mode==='demo'?'<span class=tag style="color:#cfd6e4">Mode démo (données locales)</span>':S.session?`<button class="b o" data-a=logout>Déconnexion</button>`:''}</header>
+ <main>${login?vLogin():nomem?'<div class=card>Votre adresse n\'est pas enregistrée dans l\'équipe. Demandez à un responsable de l\'ajouter.</div>':V[S.view][1]()}</main>`}
+
+// ---------- événements
+function commit(t,ds,c){if(!can(t))return;ds=ds.filter(d=>dow(d)<5&&!S.hol.has(d));if(!ds.length)return;db.put(t,ds,c);render()}
+function pop(el){const r=el.getBoundingClientRect(),p=$('#pop')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'pop'}));
+ p.innerHTML=Object.keys(CODES).map(c=>`<button class=chip style="--c:${CODES[c][1]};cursor:pointer" data-a=pick data-c="${c}" title="${CODES[c][0]}">${c}</button>`).join('')+'<button class=b data-a=pick data-c="-">Effacer</button>';
+ p.style.top=scrollY+r.bottom+4+'px';p.style.left=Math.min(scrollX+r.left,innerWidth-240)+'px';S.pop={t:el.dataset.t,d:el.dataset.d}}
+const closePop=()=>{$('#pop')?.remove();S.pop=null};
+let paint=null;
+const hit=el=>{if(el&&el.dataset.d&&!el.classList.contains('hol')){paint.add(el.dataset.d);el.classList.add('pre')}};
+app.addEventListener('pointerdown',e=>{const d=e.target.closest('.d');if(d&&can(S.tech)){paint=new Set();hit(d);e.preventDefault()}});
+app.addEventListener('pointerover',e=>{if(paint&&e.pointerType!=='touch')hit(e.target.closest('.d'))});
+addEventListener('pointerup',()=>{if(paint&&paint.size)commit(S.tech,[...paint],S.brush==='-'?null:S.brush);paint=null});
+document.addEventListener('click',async e=>{const a=e.target.closest('[data-a]');if(!a){closePop();return}const k=a.dataset.a,D=a.dataset;
+ if(k!=='cell')closePop();
+ if(k==='nav'){S.view=D.v;render()}
+ else if(k==='wk'){S.ws=+D.n?add(S.ws,+D.n):mon(today());render()}
+ else if(k==='cell'){e.stopPropagation();closePop();if(can(D.t))pop(a)}
+ else if(k==='pick'&&S.pop){commit(S.pop.t,[S.pop.d],D.c==='-'?null:D.c)}
+ else if(k==='brush'){S.brush=D.c;render()}
+ else if(k==='wkpaint'&&can(S.tech)){commit(S.tech,[0,1,2,3,4].map(i=>add(D.d,i)),S.brush==='-'?null:S.brush)}
+ else if(k==='goto'){S.ws=mon(D.d);S.view='week';render()}
+ else if(k==='addt'){const n=$('#nn').value.trim();if(n){await db.tech({name:n,language:'FR',role:'HELPDESK',email:null,is_manager:false,active:true,sort:S.techs.length});render()}}
+ else if(k==='rmt'&&confirm('Supprimer ce technicien et toutes ses saisies ?')){await db.rmTech(D.id);render()}
+ else if(k==='addh'){const d=$('#hd').value,l=$('#hl').value.trim();if(d&&l){await db.hol(d,l);render()}}
+ else if(k==='genh'){for(const[d,l]of be(S.year))await db.hol(d,l);render()}
+ else if(k==='rmh'){await db.rmHol(D.d);render()}
+ else if(k==='login'){S.email=$('#em').value.trim();const{error}=await sb.auth.signInWithOtp({email:S.email,options:{emailRedirectTo:location.origin+location.pathname}});S.err=error?error.message:'';render();if(!error)toast('Lien envoyé : consultez votre boîte mail.')}
+ else if(k==='code'){S.email=$('#em').value.trim();const{data,error}=await sb.auth.verifyOtp({email:S.email,token:$('#cd').value.trim(),type:'email'});if(error){S.err=error.message;render()}else{S.err='';S.session=data.session;await boot(true)}}
+ else if(k==='logout'){await sb.auth.signOut();S.me=null;S.session=null;render()}});
+document.addEventListener('change',async e=>{const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a,v=a.type==='checkbox'?a.checked:a.value;
+ if(k==='year'){S.year=+v;S.ws=null;await boot(true)}
+ else if(k==='tsel'){S.tech=v;render()}else if(k==='per'){S.per=+v;render()}else if(k==='up'){S.up=v;render()}
+ else if(k==='wgo'&&v){S.ws=mon(v);render()}
+ else if(k==='set'){await db.setting(a.dataset.k,Math.max(0,+v||0));render()}
+ else if(k==='tf'){const t=S.techs.find(x=>x.id===a.dataset.id);t[a.dataset.f]=a.dataset.f==='email'&&!v?null:v;await db.tech(t);render()}});
+
+// ---------- démarrage
+let rt=null;
+async function boot(keep){
+ try{if(S.mode==='sb'&&!sb){await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';s.onload=ok;s.onerror=ko;document.head.append(s)});
+   sb=supabase.createClient(C.supabaseUrl,C.supabaseAnonKey);S.session=(await sb.auth.getSession()).data.session;
+   sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&!S.session){S.session=s;boot(true)}})}
+  if(S.mode==='demo'||!C.requireLogin||S.session)await load();
+  if(S.mode==='sb'&&!rt&&(S.session||!C.requireLogin))rt=sb.channel('perm').on('postgres_changes',{event:'*',schema:'public'},p=>{const n=p.new,o=p.old,t=p.table;
+   if(t==='entries'){const r=p.eventType==='DELETE'?o:n,key=K(r.tech_id,r.date);p.eventType==='DELETE'?S.ent.delete(key):S.ent.set(key,n.code)}else boot(true).then(()=>0);if(!paint&&!S.pop)render()}).subscribe();
+ }catch(e){S.err=e.message||String(e);toast('Erreur : '+S.err)}
+ if(!S.ws){const t=today();S.ws=mon(t.slice(0,4)==S.year?t:`${S.year}-01-04`)}
+ S.ready=true;render()}
+boot();
+})();
+</script></body></html>
